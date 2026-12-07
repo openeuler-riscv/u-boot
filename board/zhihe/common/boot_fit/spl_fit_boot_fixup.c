@@ -182,7 +182,8 @@ void spl_perform_fixups(struct spl_image_info *spl_image)
 
 		/* Keep RAM recovery independent of the saved environment. */
 		if (node < 0 ||
-		    fdt_setprop_u32(fdt_uboot, node, "load-environment", 0)) {
+		    fdt_setprop_u32(fdt_uboot, node, "load-environment", 0) ||
+		    fdt_setprop_string(fdt_uboot, node, "bootcmd", "fastboot usb 0")) {
 			puts("SPL: cannot set ROM download policy in control FDT\n");
 			hang();
 		}
