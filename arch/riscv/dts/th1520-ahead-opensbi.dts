@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-2.0
+
+/dts-v1/;
+
+#include "th1520.dtsi"
+#include "th1520-opensbi.dtsi"
+
+/ {
+	model = "BeagleV Ahead";
+	compatible = "beagle,beaglev-ahead", "thead,th1520";
+	chosen { stdout-path = &uart0; };
+	memory@0 {
+		device_type = "memory";
+		reg = <0 0 1 0>;
+	};
+};
+
+&uart0 {
+	status = "okay";
+};

@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-2.0+
+
+#include <config.h>
+
+/ {
+	binman {
+		multiple-images;
+
+		itb {
+			filename = "binman-riscv-boot.itb";
+
+			fit {
+				description = TH1520_FIT_DESCRIPTION;
+				#address-cells = <2>;
+
+				images {
+					TH1520_FIT_FDT {
+						description = TH1520_OPENSBI_DESCRIPTION;
+						type = "flat_dt";
+						arch = "riscv";
+						compression = "gzip";
+						load = /bits/ 64 <0x0c000000>;
+
+						blob {
+							filename = TH1520_OPENSBI_DTB;
+							compress = "gzip";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+
+					opensbi-1 {
+						description = "RISC-V OpenSBI";
+						type = "firmware";
+						os = "opensbi";
+						arch = "riscv";
+						compression = "gzip";
+						load = /bits/ 64 <CONFIG_SPL_OPENSBI_LOAD_ADDR>;
+						entry = /bits/ 64 <CONFIG_SPL_OPENSBI_LOAD_ADDR>;
+
+						opensbi {
+							filename = "fw_dynamic.bin";
+							missing-msg = "opensbi";
+							compress = "gzip";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+
+					u-boot-1 {
+						description = "U-Boot with control device tree";
+						type = "firmware";
+						os = "u-boot";
+						arch = "riscv";
+						compression = "gzip";
+						load = /bits/ 64 <CONFIG_TEXT_BASE>;
+						entry = /bits/ 64 <CONFIG_TEXT_BASE>;
+
+						blob {
+							filename = "u-boot-dtb.bin";
+							compress = "gzip";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+
+					aon-1 {
+						description = "TH1520 AON firmware";
+						type = "firmware";
+						arch = "riscv";
+						compression = "none";
+						load = /bits/ 64 <0xffffef8000>;
+						entry = /bits/ 64 <0xffffef8000>;
+
+						blob-ext {
+							filename = "light_aon_fpga.bin";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+				};
+
+				configurations {
+					default = TH1520_FIT_CONFIG;
+
+					TH1520_FIT_CONFIG_NODE {
+						description = TH1520_FIT_CONFIG_DESCRIPTION;
+						fdt = TH1520_FIT_FDT_NAME;
+						firmware = "opensbi-1";
+						loadables = "u-boot-1", "aon-1";
+
+						invalid_signature {
+							algo = "sha256,rsa2048";
+							key-name-hint = "signature_key_name";
+							sign-images = "fdt", "firmware";
+						};
+					};
+				};
+			};
+		};
+
+		ram-boot {
+			filename = "binman-spl-with-fit-rvbl.bin";
+
+			mkimage {
+				/* The vendor RVBL header is common to A200 and A210. */
+				args = "--no-copy -T zha210";
+				multiple-data-files;
+
+				u-boot-spl {
+					no-expanded;
+					no-write-symbols;
+				};
+
+				blob {
+					filename = "binman-riscv-boot.itb";
+				};
+			};
+		};
+
+#ifdef CONFIG_A200_MELES_OERV
+		spi-nor-boot {
+			filename = "binman-spi-nor-loader.img";
+			pad-byte = <0xff>;
+#else
+		emmc-boot {
+			filename = "binman-emmc_boot-loader.img";
+			align-size = <512>;
+#endif
+
+			mkimage {
+				args = "--no-copy -T zha210";
+				multiple-data-files;
+
+				u-boot-spl {
+					no-expanded;
+					no-write-symbols;
+				};
+			};
+
+			blob {
+#ifdef CONFIG_A200_MELES_OERV
+				offset = <CONFIG_SYS_SPI_U_BOOT_OFFS>;
+#else
+				offset = <(CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_SECTOR * 512)>;
+#endif
+				filename = "binman-riscv-boot.itb";
+			};
+		};
+	};
+};

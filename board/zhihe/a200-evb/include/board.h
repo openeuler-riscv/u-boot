@@ -35,6 +35,7 @@
  * Board Common interface
  */
 int loader_get_boot_sel(void);
+void a200_meles_enable_nor(void);
 
 int uboot_gpio_pin_init(const char *board_name);
 int uboot_bootrom_fastboot(void);

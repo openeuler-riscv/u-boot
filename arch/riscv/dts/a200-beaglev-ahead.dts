@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-2.0+
+
+#include "a200-th1520-bootstd.dtsi"
+
+/ {
+	model = "BeagleV Ahead (Zhihe U-Boot)";
+	compatible = "beagle,beaglev-ahead", "thead,th1520";
+};

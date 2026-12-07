@@ -194,12 +194,13 @@ config FASTBOOT_MMC_USER_NAME
 	  The default target name for erasing EMMC_USER is "mmc0".
 
 config FASTBOOT_MMC_RAW_DISK_ONLY
-	bool "Restrict Fastboot to eMMC disk images and BOOT0 firmware"
-	depends on FASTBOOT_MMC_USER_SUPPORT && FASTBOOT_MMC_BOOT_SUPPORT && SUPPORT_EMMC_BOOT
+	bool "Restrict Fastboot to raw eMMC targets"
+	depends on FASTBOOT_MMC_USER_SUPPORT
+	depends on !FASTBOOT_MMC_BOOT_SUPPORT || SUPPORT_EMMC_BOOT
 	help
-	  Allow flash only for the configured eMMC user area and first boot
-	  hardware partition. The user area accepts whole-disk images,
-	  including Android sparse transport, and BOOT0 accepts raw images.
+	  Allow whole-disk images on the configured eMMC user area, including
+	  Android sparse transport. If boot partition support is enabled,
+	  BOOT0 also accepts raw images.
 	  Disable Fastboot erase and the special GPT, MBR and other partition
 	  targets in this mode.
 

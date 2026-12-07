@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-2.0+
+
+#define TH1520_FIT_DESCRIPTION "TH1520 BeagleV Ahead boot firmware"
+#define TH1520_OPENSBI_DESCRIPTION "BeagleV Ahead OpenSBI device tree"
+#define TH1520_OPENSBI_DTB "th1520-ahead-opensbi.dtb"
+#define TH1520_FIT_FDT fdt-ahead
+#define TH1520_FIT_FDT_NAME "fdt-ahead"
+#define TH1520_FIT_CONFIG_NODE th1520-beaglev-ahead
+#define TH1520_FIT_CONFIG "th1520-beaglev-ahead"
+#define TH1520_FIT_CONFIG_DESCRIPTION "BeagleV Ahead Configuration"
+
+#include "a200-th1520-binman.dtsi"

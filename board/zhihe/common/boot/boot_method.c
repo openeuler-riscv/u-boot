@@ -11,6 +11,10 @@
 #include "../include/board_porting.h"
 #include "../include/board_boot.h"
 
+#ifdef CONFIG_A200_MELES_OERV
+#include "../../a200-evb/include/board.h"
+#endif
+
 #if 0
 /*
  * Uart boot select
@@ -83,8 +87,12 @@ u32 spl_boot_device(void)
 	if (spl_has_fit_payload()) {
 		/* cct or fastboot send spl-with-fit-rvbl.bin to boot sram */
 		return BOOT_DEVICE_BOOTROM;
-	} else {
-		/* Default boot device */
-		return BOOT_DEVICE_MMC1;
 	}
+
+#ifdef CONFIG_A200_MELES_OERV
+	/* TH1520 boot strap 111 selects QSPI0 CS0 in SPI NOR mode. */
+	return loader_get_boot_sel() == 7 ? BOOT_DEVICE_SPI : BOOT_DEVICE_NONE;
+#else
+	return BOOT_DEVICE_MMC1;
+#endif
 }

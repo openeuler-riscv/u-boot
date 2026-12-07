@@ -117,7 +117,7 @@ static uintptr_t s_opensbi_entry;
 static void fixup_opensbi_entry(ulong hartid, ulong dtb, ulong info)
 {
 	struct fw_dynamic_info *opensbi_info = (struct fw_dynamic_info *)info;
-	ulong loglevel = IS_ENABLED(CONFIG_A200_LPI4A_OERV) ? 1 : 0;
+	ulong loglevel = IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD) ? 1 : 0;
 
 	if (env_get_ulong("boot_loglevel", 10, loglevel) < 1)
 		opensbi_info->options = 1; /* Disable OpenSBI logging. */
@@ -158,7 +158,7 @@ void spl_perform_fixups(struct spl_image_info *spl_image)
     /* 1. Fixup DDR size, write to u-boot fdt */
     void *fdt_uboot = spl_find_uboot_fdt_blob();
 	if (!fdt_uboot) {
-		if (IS_ENABLED(CONFIG_A200_LPI4A_OERV)) {
+		if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD)) {
 			puts("SPL: missing U-Boot control FDT\n");
 			hang();
 		}
@@ -176,7 +176,7 @@ void spl_perform_fixups(struct spl_image_info *spl_image)
     /* 2. Set board type pass to u-boot */
     spl_set_binfo_to_uboot_fdt(fdt_uboot);
 
-	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV) &&
+	if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD) &&
 	    spl_image->boot_device == BOOT_DEVICE_BOOTROM) {
 		int node = fdt_path_offset(fdt_uboot, "/config");
 

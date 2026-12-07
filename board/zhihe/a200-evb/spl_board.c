@@ -515,13 +515,13 @@ int spl_board_init_f(void)
 	setup_ddr_parity();
 	setup_ddr_pmp();
 #ifdef CONFIG_FIXUP_MEMORY_REGION
-	if (setup_ddr_addrmap() && IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+	if (setup_ddr_addrmap() && IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD))
 		hang();
 #else
 	// update ram_size from board config
 	gd->ram_size = get_ddr_density();
 #endif
-	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV) && gd->ram_size < SZ_2G) {
+	if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD) && gd->ram_size < SZ_2G) {
 		puts("This firmware requires at least 2 GiB of DRAM\n");
 		hang();
 	}
@@ -537,6 +537,8 @@ void board_boot_order(u32 *spl_boot_list)
 {
 	/* Config first boot device */
 	spl_boot_list[0] = spl_boot_device();
+	if (IS_ENABLED(CONFIG_A200_MELES_OERV) && spl_boot_list[0] == BOOT_DEVICE_SPI)
+		a200_meles_enable_nor();
 
 	/* Boot SPL with fit */
 	spl_boot_list[1] = BOOT_DEVICE_BOOTROM;
@@ -590,7 +592,7 @@ void spl_board_init(void)
 int spl_get_ddr_info(u64 *start, u64 *size)
 {
 	*start = 0x0;
-	*size = IS_ENABLED(CONFIG_A200_LPI4A_OERV) ? gd->ram_size : get_ddr_density();
+	*size = IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD) ? gd->ram_size : get_ddr_density();
 	return 0;
 }
 
@@ -607,6 +609,10 @@ const char * spl_get_fit_dtb_name(int do_multi_check)
 
 	switch(type) {
 	case BOARD_TH1520:
+		if (IS_ENABLED(CONFIG_A200_MELES_OERV))
+			return "th1520-milkv-meles";
+		if (IS_ENABLED(CONFIG_A200_BEAGLEV_AHEAD_OERV))
+			return "th1520-beaglev-ahead";
 		return "th1520-lichee-pi-4a";
 	case BOARD_A200_EVB:
 		return "a200-evb";
@@ -624,7 +630,7 @@ const char * spl_get_fit_dtb_name(int do_multi_check)
  */
 int spl_fixup_os_fdt(void *fdt)
 {
-	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+	if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD))
 		return fdt_fixup_memory(fdt, 0, gd->ram_size);
 
 	return 0;
@@ -675,9 +681,12 @@ void spl_board_check(void)
 	case 0x0000:
 		_board_type = BOARD_TH1520;
 		_ddr_type = DDR_LP4X_3733_2Rank;
+		if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD) &&
+		    IS_ENABLED(CONFIG_DDR_LP4X_3733_SINGLERANK))
+			_ddr_type = DDR_LP4X_3733_1Rank;
 		break;
 	case 0x0201:
-		if (IS_ENABLED(CONFIG_A200_LPI4A_OERV)) {
+		if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD)) {
 			puts("This firmware requires original TH1520 silicon\n");
 			hang();
 		}

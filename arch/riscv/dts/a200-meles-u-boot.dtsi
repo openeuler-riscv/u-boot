@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-2.0+
+
+#define TH1520_FIT_DESCRIPTION "TH1520 Milk-V Meles boot firmware"
+#define TH1520_OPENSBI_DESCRIPTION "Milk-V Meles OpenSBI device tree"
+#define TH1520_OPENSBI_DTB "th1520-meles-opensbi.dtb"
+#define TH1520_FIT_FDT fdt-meles
+#define TH1520_FIT_FDT_NAME "fdt-meles"
+#define TH1520_FIT_CONFIG_NODE th1520-milkv-meles
+#define TH1520_FIT_CONFIG "th1520-milkv-meles"
+#define TH1520_FIT_CONFIG_DESCRIPTION "Milk-V Meles Configuration"
+
+#include "a200-th1520-binman.dtsi"

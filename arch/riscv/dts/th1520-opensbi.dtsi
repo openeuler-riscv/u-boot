@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0
+
+&uart0 {
+	clock-frequency = <100000000>;
+	current-speed = <115200>;
+};
+
+/* Zhihe OpenSBI uses the TH1520 reset controller to start secondary harts. */
+&{/soc} {
+	reset-sample {
+		compatible = "thead,reset-sample";
+		plic-delegate = <0xff 0xd81ffffc>;
+		entry-reg = <0xff 0xff019050>;
+		entry-cnt = <4>;
+		control-reg = <0xff 0xff015004>;
+		control-val = <0x1f>;
+	};
+};

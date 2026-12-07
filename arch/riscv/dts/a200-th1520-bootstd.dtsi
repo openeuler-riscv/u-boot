@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-2.0+
+
+#include "a200-soc.dtsi"
+
+/ {
+	aliases {
+		mmc0 = &emmc;
+		mmc1 = &sdhci0;
+	};
+
+	chosen {
+		stdout-path = "/soc/serial@ffe7014000:115200";
+	};
+
+	memory@0 {
+		device_type = "memory";
+		reg = <0 0 1 0>;
+	};
+
+	config {
+	};
+};
+
+&gmac0 {
+	status = "disabled";
+};
+
+&sdhci0 {
+	no-sdio;
+	no-mmc;
+	no-1-8-v;
+	/delete-property/ sd-uhs-sdr104;
+	max-frequency = <50000000>;
+};
+
+&qspi0 {
+	status = "disabled";
+};
+
+&qspi1 {
+	status = "disabled";
+};
+
+&spi0 {
+	status = "disabled";
+};

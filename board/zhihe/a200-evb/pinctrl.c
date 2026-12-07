@@ -1535,6 +1535,12 @@ int uboot_gpio_pin_init(const char *board_name)
 		a200_evb_iopin_init();
 	} else if (strcmp("a200-dev", board_name) == 0) {
 		a200_dev_iopin_init();
+	} else if (IS_ENABLED(CONFIG_A200_MELES_OERV) ||
+		   IS_ENABLED(CONFIG_A200_BEAGLEV_AHEAD_OERV)) {
+		light_pin_mux(SDIO0_DETN, 0);
+		light_pin_cfg(SDIO0_DETN, PIN_SPEED_NORMAL, PIN_PN, 2);
+		if (IS_ENABLED(CONFIG_A200_MELES_OERV))
+			a200_meles_enable_nor();
 	} else {
 		printf("uboot: unkown board name %s\n", board_name);
 		while(0);
@@ -1542,10 +1548,14 @@ int uboot_gpio_pin_init(const char *board_name)
 	}
 	clk_config();
 
-	gmac_hw_init();
+	if (!IS_ENABLED(CONFIG_A200_MELES_OERV) &&
+	    !IS_ENABLED(CONFIG_A200_BEAGLEV_AHEAD_OERV))
+		gmac_hw_init();
 	usb_clk_config();
 	usb_phy_test_config();
-	wifi_en();
+	if (!IS_ENABLED(CONFIG_A200_MELES_OERV) &&
+	    !IS_ENABLED(CONFIG_A200_BEAGLEV_AHEAD_OERV))
+		wifi_en();
 	iso7816_card_glb_interrupt_disable();
 
 	light_pwm_config();
@@ -1755,4 +1765,3 @@ U_BOOT_CMD(
 	" [<interface> <dev[:part]>] [mask]"
 );
 #endif
-

@@ -47,7 +47,7 @@ int board_init(void)
 #ifdef CONFIG_BOARD_LATE_INIT
 int board_late_init(void)
 {
-#ifdef CONFIG_A200_LPI4A_OERV
+#ifdef CONFIG_A200_TH1520_BOOTSTD
 	int ret;
 
 	ap_peri_clk_disable();
@@ -89,7 +89,7 @@ int board_late_init(void)
 }
 #endif
 
-#if defined(CONFIG_A200_LPI4A_OERV) && defined(CONFIG_ENV_IS_IN_MMC)
+#if defined(CONFIG_A200_TH1520_BOOTSTD) && defined(CONFIG_ENV_IS_IN_MMC)
 int mmc_get_env_addr(struct mmc *mmc, int copy, u32 *env_addr)
 {
 	/* This raw BOOT1 region does not use DT offsets or GPT partitions. */
@@ -295,7 +295,7 @@ static int get_and_set_aon_config_data(void)
     struct udevice *dev;
 	struct mic_regu_platdata *config_data =NULL;
 
-	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+	if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD))
 		ret = uclass_get_device_by_driver(UCLASS_MISC,
 						  DM_DRIVER_GET(light_regu), &dev);
 	else
@@ -372,7 +372,7 @@ static int boot_aon(void)
 	int ret;
 #endif
 
-	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV) && started)
+	if (IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD) && started)
 		return 0;
 
 #ifdef CONFIG_LIGHT_AON_CONF
@@ -395,7 +395,7 @@ static int do_boot_aon(struct cmd_tbl *cmdtp, int flag, int argc, char *const ar
 
 	if (ret) {
 		printf("AON initialization failed (%d)\n", ret);
-		if (!IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+		if (!IS_ENABLED(CONFIG_A200_TH1520_BOOTSTD))
 			hang();
 		return CMD_RET_FAILURE;
 	}

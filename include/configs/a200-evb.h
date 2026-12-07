@@ -7,10 +7,26 @@
 #ifndef __CONFIG_A200_EVB_H
 #define __CONFIG_A200_EVB_H
 
-#ifdef CONFIG_A200_LPI4A_OERV
+#ifdef CONFIG_A200_TH1520_BOOTSTD
+#if defined(CONFIG_A200_MELES_OERV)
+#define TH1520_BOARD_NAME "th1520-milkv-meles"
+#if defined(CONFIG_DDR_LP4X_3733_SINGLERANK)
+#define TH1520_FDT_FILE "th1520-milkv-meles-4g"
+#elif defined(CONFIG_DDR_DDP)
+#define TH1520_FDT_FILE "th1520-milkv-meles-16g"
+#else
+#define TH1520_FDT_FILE "th1520-milkv-meles"
+#endif
+#elif defined(CONFIG_A200_BEAGLEV_AHEAD_OERV)
+#define TH1520_BOARD_NAME "th1520-beaglev-ahead"
+#define TH1520_FDT_FILE TH1520_BOARD_NAME
+#else
+#define TH1520_BOARD_NAME "th1520-lichee-pi-4a"
+#define TH1520_FDT_FILE TH1520_BOARD_NAME
+#endif
 #define CFG_EXTRA_ENV_SETTINGS \
-	"board=th1520-lichee-pi-4a\0" \
-	"fdtfile=thead/th1520-lichee-pi-4a.dtb\0" \
+	"board=" TH1520_BOARD_NAME "\0" \
+	"fdtfile=thead/" TH1520_FDT_FILE ".dtb\0" \
 	"boot_targets=mmc0 mmc1\0" \
 	"kernel_addr_r=0x40000000\0" \
 	"kernel_comp_addr_r=0x4a000000\0" \
@@ -127,5 +143,5 @@
 	BOOT_FIT \
 	BOOT_NFS \
 	"\0"
-#endif /* CONFIG_A200_LPI4A_OERV */
+#endif /* CONFIG_A200_TH1520_BOOTSTD */
 #endif /* __CONFIG_A200_EVB_H */

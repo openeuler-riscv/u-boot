@@ -25,8 +25,10 @@ static int raw_disk_hwpart(const char *name)
 #ifdef CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY
 	if (name && !strcmp(name, CONFIG_FASTBOOT_MMC_USER_NAME))
 		return 0;
+#ifdef CONFIG_FASTBOOT_MMC_BOOT_SUPPORT
 	if (name && !strcmp(name, CONFIG_FASTBOOT_MMC_BOOT1_NAME))
 		return 1;
+#endif
 #endif
 	return -ENOENT;
 }

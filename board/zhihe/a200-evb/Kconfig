@@ -17,6 +17,24 @@ config A200_LPI4A_OERV
 	  Standard Boot from the eMMC user area or SD card. The firmware
 	  FIT is bundled independently of the OS media.
 
+config A200_MELES_OERV
+	bool "Milk-V Meles openEuler firmware"
+	depends on SPL && RISCV_SMODE
+	select BINMAN
+	help
+	  Boot the firmware FIT from the onboard QSPI0 NOR flash. Select
+	  the DDR training profile for the installed memory SKU.
+
+config A200_BEAGLEV_AHEAD_OERV
+	bool "BeagleV Ahead openEuler firmware"
+	depends on SPL && RISCV_SMODE
+	select BINMAN
+	help
+	  Boot the firmware FIT from the eMMC boot area on the 4 GiB board.
+
+config A200_TH1520_BOOTSTD
+	def_bool A200_LPI4A_OERV || A200_MELES_OERV || A200_BEAGLEV_AHEAD_OERV
+
 config LIGHT_AON_CONF
 	bool "Light aon config support"
 	depends on MISC
