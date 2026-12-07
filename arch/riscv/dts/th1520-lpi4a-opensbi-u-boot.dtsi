@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: GPL-2.0
+
+/* This is the OpenSBI handoff DT; it does not describe binman images. */

@@ -11,8 +11,10 @@
 #include <cpu_func.h>
 #include <abuf.h>
 #include <command.h>
-#include <hang.h>
+#include <env.h>
 #include <fdt_support.h>
+#include <hang.h>
+#include <mmc.h>
 
 #include "include/board.h"
 #include "board_porting.h"
@@ -25,6 +27,8 @@
 #include "dm/device.h"
 #include "dm/uclass.h"
 #endif
+
+static int boot_aon(void);
 
 /*
  * U-Boot Board init hooks
@@ -43,6 +47,16 @@ int board_init(void)
 #ifdef CONFIG_BOARD_LATE_INIT
 int board_late_init(void)
 {
+#ifdef CONFIG_A200_LPI4A_OERV
+	int ret;
+
+	ap_peri_clk_disable();
+	ret = boot_aon();
+	if (ret) {
+		printf("AON initialization failed (%d); autoboot disabled\n", ret);
+		env_set("bootdelay", "-1");
+	}
+#else
 	/* After env are loaded, sync board info*/
 	uboot_sync_fdt_binfo_to_env((void *)gd->fdt_blob);
 
@@ -70,6 +84,23 @@ int board_late_init(void)
 	}
 
 	ap_peri_clk_disable();
+#endif
+	return 0;
+}
+#endif
+
+#if defined(CONFIG_A200_LPI4A_OERV) && defined(CONFIG_ENV_IS_IN_MMC)
+int mmc_get_env_addr(struct mmc *mmc, int copy, u32 *env_addr)
+{
+	/* This raw BOOT1 region does not use DT offsets or GPT partitions. */
+	if (IS_SD(mmc) || mmc->read_bl_len != 512 || mmc->write_bl_len != 512)
+		return -EINVAL;
+
+	if (mmc->capacity_boot < CONFIG_ENV_OFFSET + CONFIG_ENV_SIZE) {
+		puts("eMMC BOOT1 is too small for the environment\n");
+		return -ENOSPC;
+	}
+	*env_addr = CONFIG_ENV_OFFSET;
 	return 0;
 }
 #endif
@@ -256,13 +287,19 @@ static void boot_audio(void)
 }
 
 #ifdef CONFIG_LIGHT_AON_CONF
+extern U_BOOT_DRIVER(light_regu);
+
 static int get_and_set_aon_config_data(void)
 {
 	int ret =0;
     struct udevice *dev;
 	struct mic_regu_platdata *config_data =NULL;
 
-	ret = uclass_first_device_err(UCLASS_MISC, &dev);
+	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+		ret = uclass_get_device_by_driver(UCLASS_MISC,
+						  DM_DRIVER_GET(light_regu), &dev);
+	else
+		ret = uclass_first_device_err(UCLASS_MISC, &dev);
 	if(ret){
         printf("get light aon config faild %d\n", ret);
 		return ret;
@@ -328,23 +365,41 @@ static int get_and_set_aon_config_data(void)
 }
 #endif
 
-static int do_boot_aon(struct cmd_tbl * cmdtp, int flag, int argc, char * const argv[])
+static int boot_aon(void)
 {
+	static bool started;
 #ifdef CONFIG_LIGHT_AON_CONF
-    int ret = 0;
+	int ret;
+#endif
+
+	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV) && started)
+		return 0;
+
+#ifdef CONFIG_LIGHT_AON_CONF
 	ret = get_and_set_aon_config_data();
-	if(ret) {
-        printf("aon config and set faild %d", ret);
-		hang();
+	if (ret)
 		return ret;
-	}
 #endif
 	writel(0xffffffff, (void *)(E902_IOPMP_BASE + 0xc0));
 	disable_slave_cpu();
 	set_slave_cpu_entry(E902_START_ADDRESS);
 	flush_cache((uintptr_t)C910_E902_START_ADDRESS, 0x10000);
 	enable_slave_cpu();
+	started = true;
 	return 0;
+}
+
+static int do_boot_aon(struct cmd_tbl *cmdtp, int flag, int argc, char *const argv[])
+{
+	int ret = boot_aon();
+
+	if (ret) {
+		printf("AON initialization failed (%d)\n", ret);
+		if (!IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+			hang();
+		return CMD_RET_FAILURE;
+	}
+	return CMD_RET_SUCCESS;
 }
 
 U_BOOT_CMD(

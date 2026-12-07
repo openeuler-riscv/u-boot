@@ -60,7 +60,7 @@ u32 spl_mmc_boot_mode(struct mmc *mmc, const u32 boot_device)
     return MMCSD_MODE_EMMCBOOT;
 }
 
-
+#if defined(CONFIG_SPL_ENV_SUPPORT) && defined(CONFIG_SPL_FS_EXT4)
 static char *spl_env_get_os_dtb(ulong *paddr)
 {
     *paddr = env_get_hex("dtb_addr", 0);
@@ -115,7 +115,6 @@ static int spl_mmc_find_device(struct mmc **mmcp, int mmc_dev)
     return 0;
 }
 
-#if defined(CONFIG_SPL_ENV_SUPPORT) && defined(CONFIG_SPL_FS_EXT4)
  /* 
   * Reload the DTB file to override the content loaded by FIT.
   * This function must be called before booting OpenSBI.

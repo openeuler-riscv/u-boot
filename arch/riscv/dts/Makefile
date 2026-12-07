@@ -13,6 +13,7 @@ dtb-$(CONFIG_TARGET_TH1520_LPI4A) += th1520-lichee-pi-4a.dtb
 dtb-$(CONFIG_TARGET_XILINX_MBV) += xilinx-mbv32.dtb
 dtb-$(CONFIG_TARGET_A210_EVB) += a210-virt.dtb a210-evb.dtb
 dtb-$(CONFIG_TARGET_A200_EVB) += a200-evb.dtb
+dtb-$(CONFIG_A200_LPI4A_OERV) += a200-lpi4a.dtb th1520-lpi4a-opensbi.dtb
 
 include $(srctree)/scripts/Makefile.dts
 

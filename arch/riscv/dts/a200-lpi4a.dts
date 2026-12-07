@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0+
+
+#include "a200-evb.dts"
+
+/ {
+	model = "Sipeed Lichee Pi 4A (Zhihe U-Boot)";
+	compatible = "sipeed,lichee-pi-4a", "thead,th1520";
+
+	aliases {
+		mmc0 = &emmc;
+		mmc1 = &sdhci0;
+	};
+
+	chosen {
+		board = "th1520-lichee-pi-4a";
+	};
+
+	config {
+	};
+};
+
+&sdhci0 {
+	no-sdio;
+	no-mmc;
+	no-1-8-v;
+	/delete-property/ sd-uhs-sdr104;
+	max-frequency = <50000000>;
+};

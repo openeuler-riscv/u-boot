@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-2.0+
+
+#include <config.h>
+
+/ {
+	binman {
+		multiple-images;
+
+		itb {
+			filename = "binman-riscv-boot.itb";
+
+			fit {
+				description = "TH1520 Lichee Pi 4A boot firmware";
+				#address-cells = <2>;
+
+				images {
+					fdt-licheepi {
+						description = "Lichee Pi 4A OpenSBI device tree";
+						type = "flat_dt";
+						arch = "riscv";
+						compression = "gzip";
+						load = /bits/ 64 <0x0c000000>;
+
+						blob {
+							filename = "th1520-lpi4a-opensbi.dtb";
+							compress = "gzip";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+
+					opensbi-1 {
+						description = "RISC-V OpenSBI";
+						type = "firmware";
+						os = "opensbi";
+						arch = "riscv";
+						compression = "gzip";
+						load = /bits/ 64 <CONFIG_SPL_OPENSBI_LOAD_ADDR>;
+						entry = /bits/ 64 <CONFIG_SPL_OPENSBI_LOAD_ADDR>;
+
+						opensbi {
+							filename = "fw_dynamic.bin";
+							missing-msg = "opensbi";
+							compress = "gzip";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+
+					u-boot-1 {
+						description = "U-Boot with control device tree";
+						type = "firmware";
+						os = "u-boot";
+						arch = "riscv";
+						compression = "gzip";
+						load = /bits/ 64 <CONFIG_TEXT_BASE>;
+						entry = /bits/ 64 <CONFIG_TEXT_BASE>;
+
+						blob {
+							filename = "u-boot-dtb.bin";
+							compress = "gzip";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+
+					aon-1 {
+						description = "TH1520 AON firmware";
+						type = "firmware";
+						arch = "riscv";
+						compression = "none";
+						load = /bits/ 64 <0xffffef8000>;
+						entry = /bits/ 64 <0xffffef8000>;
+
+						blob-ext {
+							filename = "light_aon_fpga.bin";
+						};
+
+						hash {
+							algo = "sha256";
+						};
+					};
+				};
+
+				configurations {
+					default = "th1520-lichee-pi-4a";
+
+					th1520-lichee-pi-4a {
+						description = "Lichee Pi 4A Configuration";
+						fdt = "fdt-licheepi";
+						firmware = "opensbi-1";
+						loadables = "u-boot-1", "aon-1";
+
+						invalid_signature {
+							algo = "sha256,rsa2048";
+							key-name-hint = "signature_key_name";
+							sign-images = "fdt", "firmware";
+						};
+					};
+				};
+			};
+		};
+
+		ram-boot {
+			filename = "binman-spl-with-fit-rvbl.bin";
+
+			mkimage {
+				/* The vendor RVBL header is common to A200 and A210. */
+				args = "--no-copy -T zha210";
+				multiple-data-files;
+
+				u-boot-spl {
+					no-expanded;
+					no-write-symbols;
+				};
+
+				blob {
+					filename = "binman-riscv-boot.itb";
+				};
+			};
+		};
+
+		emmc-boot {
+			filename = "binman-emmc_boot-loader.img";
+			align-size = <512>;
+
+			mkimage {
+				args = "--no-copy -T zha210";
+				multiple-data-files;
+
+				u-boot-spl {
+					no-expanded;
+					no-write-symbols;
+				};
+			};
+
+			blob {
+				offset = <(CONFIG_SYS_MMCSD_RAW_MODE_U_BOOT_SECTOR * 512)>;
+				filename = "binman-riscv-boot.itb";
+			};
+		};
+	};
+};

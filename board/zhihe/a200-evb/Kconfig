@@ -8,6 +8,15 @@ if TARGET_A200_EVB
 
 source board/zhihe/common/Kconfig
 
+config A200_LPI4A_OERV
+	bool "Lichee Pi 4A openEuler firmware"
+	depends on SPL && RISCV_SMODE
+	select BINMAN
+	help
+	  Build firmware for the dual-rank TH1520 Lichee Pi 4A with
+	  Standard Boot from the eMMC user area or SD card. The firmware
+	  FIT is bundled independently of the OS media.
+
 config LIGHT_AON_CONF
 	bool "Light aon config support"
 	depends on MISC
@@ -300,4 +309,3 @@ config LPDDR_TXEYE
         bool "LPDDR_TXEYE configuration"
         def_bool n
 endif
-

@@ -515,11 +515,16 @@ int spl_board_init_f(void)
 	setup_ddr_parity();
 	setup_ddr_pmp();
 #ifdef CONFIG_FIXUP_MEMORY_REGION
-	setup_ddr_addrmap();
+	if (setup_ddr_addrmap() && IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+		hang();
 #else
 	// update ram_size from board config
 	gd->ram_size = get_ddr_density();
 #endif
+	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV) && gd->ram_size < SZ_2G) {
+		puts("This firmware requires at least 2 GiB of DRAM\n");
+		hang();
+	}
 
 	printf("ddr initialized, jump to uboot\n");
 	return 0;
@@ -585,7 +590,7 @@ void spl_board_init(void)
 int spl_get_ddr_info(u64 *start, u64 *size)
 {
 	*start = 0x0;
-	*size = get_ddr_density();
+	*size = IS_ENABLED(CONFIG_A200_LPI4A_OERV) ? gd->ram_size : get_ddr_density();
 	return 0;
 }
 
@@ -619,6 +624,9 @@ const char * spl_get_fit_dtb_name(int do_multi_check)
  */
 int spl_fixup_os_fdt(void *fdt)
 {
+	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV))
+		return fdt_fixup_memory(fdt, 0, gd->ram_size);
+
 	return 0;
 }
 
@@ -669,6 +677,10 @@ void spl_board_check(void)
 		_ddr_type = DDR_LP4X_3733_2Rank;
 		break;
 	case 0x0201:
+		if (IS_ENABLED(CONFIG_A200_LPI4A_OERV)) {
+			puts("This firmware requires original TH1520 silicon\n");
+			hang();
+		}
 		if (gpio_board_type == 0) {
 			_board_type = BOARD_A200_DEV;
 		} else {

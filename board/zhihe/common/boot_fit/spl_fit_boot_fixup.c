@@ -6,6 +6,7 @@
 //#define DEBUG
 #include <log.h>
 #include <errno.h>
+#include <hang.h>
 #include <image.h>
 #include <memalign.h>
 #include <mapmem.h>
@@ -115,10 +116,11 @@ typedef void (*opensbi_entry_t)(ulong hartid, ulong dtb, ulong info);
 static uintptr_t s_opensbi_entry;
 static void fixup_opensbi_entry(ulong hartid, ulong dtb, ulong info)
 {
-    struct fw_dynamic_info *opensbi_info = (struct fw_dynamic_info *)info;
+	struct fw_dynamic_info *opensbi_info = (struct fw_dynamic_info *)info;
+	ulong loglevel = IS_ENABLED(CONFIG_A200_LPI4A_OERV) ? 1 : 0;
 
-	if (env_get_ulong("boot_loglevel", 10, 0) < 1)
-        opensbi_info->options = 1; // disable opensbi log
+	if (env_get_ulong("boot_loglevel", 10, loglevel) < 1)
+		opensbi_info->options = 1; /* Disable OpenSBI logging. */
 
 	board_spl_call_opensbi(s_opensbi_entry, hartid, dtb, info);
 }
@@ -155,9 +157,13 @@ void spl_perform_fixups(struct spl_image_info *spl_image)
      */
     /* 1. Fixup DDR size, write to u-boot fdt */
     void *fdt_uboot = spl_find_uboot_fdt_blob();
-    if (!fdt_uboot) {
-        return;
-    }
+	if (!fdt_uboot) {
+		if (IS_ENABLED(CONFIG_A200_LPI4A_OERV)) {
+			puts("SPL: missing U-Boot control FDT\n");
+			hang();
+		}
+		return;
+	}
     debug("uboot fdt blob 0x%p\n", fdt_uboot);
     if (spl_get_ddr_info(&start, &size) == 0) {
         int ret = fdt_fixup_memory(fdt_uboot, start, size);
@@ -169,6 +175,19 @@ void spl_perform_fixups(struct spl_image_info *spl_image)
 
     /* 2. Set board type pass to u-boot */
     spl_set_binfo_to_uboot_fdt(fdt_uboot);
+
+	if (IS_ENABLED(CONFIG_A200_LPI4A_OERV) &&
+	    spl_image->boot_device == BOOT_DEVICE_BOOTROM) {
+		int node = fdt_path_offset(fdt_uboot, "/config");
+
+		/* Keep RAM recovery independent of the saved environment. */
+		if (node < 0 ||
+		    fdt_setprop_u32(fdt_uboot, node, "load-environment", 0) ||
+		    fdt_setprop_u32(fdt_uboot, node, "bootdelay", -1)) {
+			puts("SPL: cannot set ROM download policy in control FDT\n");
+			hang();
+		}
+	}
 
     /*
      * OpenSBI jump fixup

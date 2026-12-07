@@ -7,6 +7,18 @@
 #ifndef __CONFIG_A200_EVB_H
 #define __CONFIG_A200_EVB_H
 
+#ifdef CONFIG_A200_LPI4A_OERV
+#define CFG_EXTRA_ENV_SETTINGS \
+	"board=th1520-lichee-pi-4a\0" \
+	"fdtfile=thead/th1520-lichee-pi-4a.dtb\0" \
+	"boot_targets=mmc0 mmc1\0" \
+	"kernel_addr_r=0x40000000\0" \
+	"kernel_comp_addr_r=0x4a000000\0" \
+	"kernel_comp_size=0x01000000\0" \
+	"ramdisk_addr_r=0x54000000\0" \
+	"fdt_addr_r=0x64000000\0" \
+	"pxefile_addr_r=0x64200000\0"
+#else
 /* ENV Flags */
 #define CFG_ENV_FLAGS_LIST_STATIC "^nv_.*#$:so,"
 
@@ -115,4 +127,5 @@
 	BOOT_FIT \
 	BOOT_NFS \
 	"\0"
+#endif /* CONFIG_A200_LPI4A_OERV */
 #endif /* __CONFIG_A200_EVB_H */
