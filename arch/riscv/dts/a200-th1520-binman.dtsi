@@ -130,6 +130,9 @@
 		spi-nor-boot {
 			filename = "binman-spi-nor-loader.img";
 			pad-byte = <0xff>;
+#ifdef CONFIG_ENV_IS_IN_SPI_FLASH
+			align-size = <CONFIG_ENV_SECT_SIZE>;
+#endif
 #else
 		emmc-boot {
 			filename = "binman-emmc_boot-loader.img";

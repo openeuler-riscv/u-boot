@@ -388,6 +388,15 @@ config ENV_SECT_SIZE_AUTO
 	  different sector sizes, and CONFIG_ENV_SECT_SIZE should be
 	  set to that value.
 
+config ENV_SPI_ERASE_SECTORS
+	bool "Erase dedicated SPI environment sectors"
+	depends on ENV_IS_IN_SPI_FLASH && CMD_ERASEENV && !SYS_REDUNDAND_ENVIRONMENT
+	help
+	  Physically erase the nonredundant environment with "env erase".
+	  The environment must occupy whole dedicated erase sectors. Save
+	  and erase use the detected erase size and are rejected if the
+	  configured environment range does not fit the flash geometry.
+
 config ENV_SPI_BUS
 	int "Value of SPI flash bus for environment"
 	depends on ENV_IS_IN_SPI_FLASH

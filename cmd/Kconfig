@@ -731,6 +731,12 @@ config CMD_NVEDIT_LOAD
 	  Load all environment variables from the compiled-in persistent
 	  storage.
 
+config CMD_NVEDIT_RESET
+	bool "env reset"
+	help
+	  Restore the entire active environment to the built-in defaults.
+	  This is an alias for "env default -a" and does not write storage.
+
 config CMD_NVEDIT_SELECT
 	bool "env select"
 	help

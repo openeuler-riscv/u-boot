@@ -74,6 +74,15 @@ static int setup_flash_device(struct spi_flash **env_flash)
 	return 0;
 }
 
+static bool env_sf_has_dedicated_sectors(const struct spi_flash *flash)
+{
+	u32 erase_size = flash->mtd.erasesize;
+
+	return erase_size && !(CONFIG_ENV_OFFSET % erase_size) &&
+	       !(CONFIG_ENV_SIZE % erase_size) &&
+	       (u64)CONFIG_ENV_OFFSET + CONFIG_ENV_SIZE <= flash->mtd.size;
+}
+
 #if defined(CONFIG_ENV_OFFSET_REDUND)
 static int env_sf_save(void)
 {
@@ -211,7 +220,14 @@ static int env_sf_save(void)
 	if (ret)
 		return ret;
 
-	if (IS_ENABLED(CONFIG_ENV_SECT_SIZE_AUTO))
+	if (IS_ENABLED(CONFIG_ENV_SPI_ERASE_SECTORS) &&
+	    !env_sf_has_dedicated_sectors(env_flash)) {
+		ret = -EINVAL;
+		goto done;
+	}
+
+	if (IS_ENABLED(CONFIG_ENV_SPI_ERASE_SECTORS) ||
+	    IS_ENABLED(CONFIG_ENV_SECT_SIZE_AUTO))
 		sect_size = env_flash->mtd.erasesize;
 
 	/* Is the sector larger than the env (i.e. embedded) */
@@ -283,6 +299,13 @@ static int env_sf_load(void)
 	if (ret)
 		goto out;
 
+	if (IS_ENABLED(CONFIG_ENV_SPI_ERASE_SECTORS) &&
+	    !env_sf_has_dedicated_sectors(env_flash)) {
+		env_set_default("SPI environment does not fit flash geometry", 0);
+		ret = -EINVAL;
+		goto err_read;
+	}
+
 	ret = spi_flash_read(env_flash,
 		CONFIG_ENV_OFFSET, CONFIG_ENV_SIZE, buf);
 	if (ret) {
@@ -312,6 +335,15 @@ static int env_sf_erase(void)
 	ret = setup_flash_device(&env_flash);
 	if (ret)
 		return ret;
+
+	if (IS_ENABLED(CONFIG_ENV_SPI_ERASE_SECTORS)) {
+		if (!env_sf_has_dedicated_sectors(env_flash))
+			ret = -EINVAL;
+		else
+			ret = spi_flash_erase(env_flash, CONFIG_ENV_OFFSET,
+					      CONFIG_ENV_SIZE);
+		goto done;
+	}
 
 	memset(&env, 0, sizeof(env_t));
 	ret = spi_flash_write(env_flash, CONFIG_ENV_OFFSET, CONFIG_ENV_SIZE, &env);

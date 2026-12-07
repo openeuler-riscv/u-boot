@@ -6,6 +6,7 @@ import argparse
 import gzip
 import hashlib
 from pathlib import Path
+import re
 import struct
 
 import libfdt
@@ -26,7 +27,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def check_rvbl(image, spl, fit, media):
+def check_rvbl(image, spl, fit, media, nor_geometry):
     require(len(image) >= RVBL_HEADER_SIZE, 'truncated RVBL header')
     magic, image_size, payload_size = struct.unpack_from('<8sII', image)
     expected_size = (RVBL_HEADER_SIZE + len(spl) + 15) & ~15
@@ -43,10 +44,11 @@ def check_rvbl(image, spl, fit, media):
         require(len(image) <= SPL_BSS_OFFSET, 'RAM image overlaps SPL BSS')
         return image_size, payload_size, image_size
 
-    fit_offset, capacity, alignment, pad = (
-        (0x80000, 0x800000, 1, b'\xff') if media == 'nor'
-        else (0xd0000, 0x400000, 512, b'\x00')
-    )
+    if media == 'nor':
+        capacity, alignment = nor_geometry
+        fit_offset, pad = 0x80000, b'\xff'
+    else:
+        fit_offset, capacity, alignment, pad = 0xd0000, 0x400000, 512, b'\x00'
     require(payload_size == 0, 'cold boot header must report no appended payload')
     require(image_size <= fit_offset, 'wrapped SPL overlaps the cold boot FIT')
     require(image[image_size:fit_offset] == pad * (fit_offset - image_size),
@@ -55,7 +57,8 @@ def check_rvbl(image, spl, fit, media):
     require(image[fit_offset:fit_end] == fit, f'missing or different FIT at {fit_offset:#x}')
     padded_end = (fit_end + alignment - 1) & -alignment
     require(len(image) == padded_end <= capacity, 'wrong cold boot image length')
-    require(not any(image[fit_end:]), 'nonzero trailing alignment padding')
+    require(image[fit_end:] == pad * (padded_end - fit_end),
+            'unexpected trailing alignment padding')
     return image_size, payload_size, fit_offset
 
 
@@ -93,6 +96,20 @@ def check_board(tree, compatible):
     compatibles = bytes(tree.getprop(0, 'compatible')).rstrip(b'\0').split(b'\0')
     require(compatibles[0] == compatible.encode() and compatibles[-1] == b'thead,th1520',
             'wrong board compatible')
+
+
+def nor_image_geometry(build):
+    config = dict(re.findall(r'^(CONFIG_\w+)=(.*)$', (build / '.config').read_text(), re.M))
+    if config.get('CONFIG_ENV_IS_IN_SPI_FLASH') != 'y':
+        return 0x800000, 1
+
+    offset = int(config['CONFIG_ENV_OFFSET'], 0)
+    size = int(config['CONFIG_ENV_SIZE'], 0)
+    sector = int(config['CONFIG_ENV_SECT_SIZE'], 0)
+    require(sector == 0x1000 and offset % sector == 0 and size % sector == 0 and
+            0 < size <= 0x800000 - offset, 'invalid Meles SPI environment region')
+    print(f'Meles SPI environment: [{offset:#x}, {offset + size:#x}), erase size {sector:#x}')
+    return offset, sector
 
 
 def check_control_fdt(build, compatible, spi_boot):
@@ -164,13 +181,15 @@ def main():
 
         cold_boot = ('binman-spi-nor-loader.img', 'nor') if spi_boot else (
             'binman-emmc_boot-loader.img', 'emmc')
+        nor_geometry = nor_image_geometry(build) if spi_boot else None
         for filename, media in [('binman-spl-with-fit-rvbl.bin', 'ram'), cold_boot]:
             image = (build / filename).read_bytes()
-            image_size, payload_size, fit_offset = check_rvbl(image, spl, fit, media)
+            image_size, payload_size, fit_offset = check_rvbl(image, spl, fit, media,
+                                                              nor_geometry)
             print(f'{filename}: {len(image)} bytes, SPL wrapper {image_size:#x}, '
                   f'RVBL payload {payload_size:#x}, FIT at {fit_offset:#x}, '
                   f'SHA256 {hashlib.sha256(image).hexdigest()}')
-    except (OSError, ValueError, libfdt.FdtException) as error:
+    except (OSError, KeyError, ValueError, libfdt.FdtException) as error:
         parser.exit(1, f'image validation failed: {error}\n')
 
 

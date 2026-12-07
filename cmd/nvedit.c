@@ -544,6 +544,19 @@ static int do_env_default(struct cmd_tbl *cmdtp, int flag,
 	return cmd_usage(cmdtp);
 }
 
+#ifdef CONFIG_CMD_NVEDIT_RESET
+static int do_env_reset(struct cmd_tbl *cmdtp, int flag,
+			int argc, char *const argv[])
+{
+	char *const args[] = { "default", "-a" };
+
+	if (argc != 1)
+		return CMD_RET_USAGE;
+
+	return do_env_default(cmdtp, flag, ARRAY_SIZE(args), args);
+}
+#endif
+
 static int do_env_delete(struct cmd_tbl *cmdtp, int flag,
 			 int argc, char *const argv[])
 {
@@ -1089,6 +1102,9 @@ static struct cmd_tbl cmd_env_sub[] = {
 	U_BOOT_CMD_MKENT(load, 1, 0, do_env_load, "", ""),
 #endif
 	U_BOOT_CMD_MKENT(print, CONFIG_SYS_MAXARGS, 1, do_env_print, "", ""),
+#if defined(CONFIG_CMD_NVEDIT_RESET)
+	U_BOOT_CMD_MKENT(reset, 1, 0, do_env_reset, "", ""),
+#endif
 #if defined(CONFIG_CMD_RUN)
 	U_BOOT_CMD_MKENT(run, CONFIG_SYS_MAXARGS, 1, do_run, "", ""),
 #endif
@@ -1169,6 +1185,9 @@ U_BOOT_LONGHELP(env,
 	"      \"-q\": quiet output\n"
 #endif
 	"env print [-a | name ...] - print environment\n"
+#if defined(CONFIG_CMD_NVEDIT_RESET)
+	"env reset - restore built-in defaults in RAM\n"
+#endif
 #if defined(CONFIG_CMD_NVEDIT_EFI)
 	"env print -e [-guid guid] [-n] [name ...] - print UEFI environment\n"
 #endif
