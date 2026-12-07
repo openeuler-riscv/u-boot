@@ -20,6 +20,17 @@
 
 #define BOOT_PARTITION_NAME "boot"
 
+static int raw_disk_hwpart(const char *name)
+{
+#ifdef CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY
+	if (name && !strcmp(name, CONFIG_FASTBOOT_MMC_USER_NAME))
+		return 0;
+	if (name && !strcmp(name, CONFIG_FASTBOOT_MMC_BOOT1_NAME))
+		return 1;
+#endif
+	return -ENOENT;
+}
+
 struct fb_mmc_sparse {
 	struct blk_desc	*dev_desc;
 };
@@ -145,6 +156,9 @@ static lbaint_t fb_mmc_blk_write(struct blk_desc *block_dev, lbaint_t start,
 		}
 		blk += blks_written;
 		blks += blks_written;
+		if (IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY) &&
+		    blks_written != cur_blkcnt)
+			break;
 	}
 	return blks;
 }
@@ -460,6 +474,33 @@ int fastboot_mmc_get_part_info(const char *part_name,
 		return -ENOENT;
 	}
 
+	if (IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY)) {
+		struct mmc *mmc;
+		u64 capacity;
+		int hwpart = raw_disk_hwpart(part_name);
+
+		if (hwpart < 0) {
+			fastboot_fail("no such partition", response);
+			return hwpart;
+		}
+		mmc = find_mmc_device(CONFIG_FASTBOOT_FLASH_MMC_DEV);
+		if (!mmc || mmc_init(mmc) || !IS_MMC(mmc)) {
+			fastboot_fail("no eMMC device", response);
+			return -ENODEV;
+		}
+		capacity = hwpart ? mmc->capacity_boot : mmc->capacity_user;
+		if (!capacity) {
+			fastboot_fail("partition unavailable", response);
+			return -ENODEV;
+		}
+		memset(part_info, 0, sizeof(*part_info));
+		*dev_desc = mmc_get_blk_desc(mmc);
+		part_info->blksz = (*dev_desc)->blksz;
+		part_info->size = capacity / part_info->blksz;
+		strlcpy((char *)part_info->name, part_name, sizeof(part_info->name));
+		return 0;
+	}
+
 	ret = part_get_info_by_name_or_alias(dev_desc, part_name, part_info);
 	if (ret < 0) {
 		switch (ret) {
@@ -498,6 +539,118 @@ static struct blk_desc *fastboot_mmc_get_dev(char *response)
 	return ret;
 }
 
+/* Check lengths and output bounds before the sparse writer touches the disk. */
+static bool valid_sparse_disk_image(const void *buffer, u32 bytes,
+				    const struct disk_partition *info)
+{
+	const sparse_header_t *header = buffer;
+	u32 block_size = le32_to_cpu(header->blk_sz);
+	u32 chunks = le32_to_cpu(header->total_chunks);
+	u32 blocks = le32_to_cpu(header->total_blks);
+	const u8 *data = buffer;
+
+	if (le16_to_cpu(header->file_hdr_sz) != sizeof(*header) ||
+	    le16_to_cpu(header->chunk_hdr_sz) != sizeof(chunk_header_t) ||
+	    !block_size || block_size % info->blksz || !blocks || !chunks ||
+	    (u64)blocks * (block_size / info->blksz) > info->size)
+		return false;
+
+	data += sizeof(*header);
+	bytes -= sizeof(*header);
+	while (chunks--) {
+		const chunk_header_t *chunk = (const void *)data;
+		u32 chunk_blocks, chunk_size;
+		u64 payload_size;
+
+		if (bytes < sizeof(*chunk))
+			return false;
+		chunk_blocks = le32_to_cpu(chunk->chunk_sz);
+		chunk_size = le32_to_cpu(chunk->total_sz);
+		if (chunk_size > bytes || chunk_blocks > blocks)
+			return false;
+
+		switch (le16_to_cpu(chunk->chunk_type)) {
+		case CHUNK_TYPE_RAW:
+			payload_size = (u64)chunk_blocks * block_size;
+			break;
+		case CHUNK_TYPE_FILL:
+			payload_size = sizeof(u32);
+			break;
+		case CHUNK_TYPE_DONT_CARE:
+			payload_size = 0;
+			break;
+		default:
+			return false;
+		}
+		if (chunk_size != sizeof(*chunk) + payload_size)
+			return false;
+		data += chunk_size;
+		bytes -= chunk_size;
+		blocks -= chunk_blocks;
+	}
+
+	return !bytes && !blocks;
+}
+
+static void fb_mmc_write_sparse(struct blk_desc *dev_desc,
+				const struct disk_partition *info,
+				const char *name, void *buffer, char *response)
+{
+	struct fb_mmc_sparse sparse_priv = { .dev_desc = dev_desc };
+	struct sparse_storage sparse = {
+		.blksz = info->blksz,
+		.start = info->start,
+		.size = info->size,
+		.write = fb_mmc_sparse_write,
+		.reserve = fb_mmc_sparse_reserve,
+		.mssg = fastboot_fail,
+		.priv = &sparse_priv,
+	};
+
+	printf("Flashing sparse image at offset " LBAFU "\n", sparse.start);
+	if (!write_sparse_image(&sparse, name, buffer, response))
+		fastboot_okay(NULL, response);
+}
+
+static void fb_mmc_flash_raw_disk(const char *name, void *buffer, u32 bytes,
+				  char *response)
+{
+	struct blk_desc *desc;
+	struct disk_partition info;
+	int hwpart = raw_disk_hwpart(name);
+	bool sparse;
+
+	if (fastboot_mmc_get_part_info(name, &desc, &info, response) < 0)
+		return;
+	if (bytes < sizeof(sparse_header_t)) {
+		fastboot_fail("missing disk image", response);
+		return;
+	}
+	sparse = is_sparse_image(buffer);
+	if (sparse && (hwpart || !valid_sparse_disk_image(buffer, bytes, &info))) {
+		fastboot_fail("invalid sparse image for target", response);
+		return;
+	}
+	if (!sparse && (bytes % info.blksz || bytes / info.blksz > info.size)) {
+		fastboot_fail("raw image is unaligned or too large", response);
+		return;
+	}
+	if (blk_dselect_hwpart(desc, hwpart)) {
+		fastboot_fail("Failed to select eMMC hardware partition", response);
+		return;
+	}
+
+	if (sparse)
+		fb_mmc_write_sparse(desc, &info, name, buffer, response);
+	else
+		write_raw_image(desc, &info, name, buffer, bytes, response);
+
+	if (!hwpart)
+		part_init(desc);
+	else if (blk_dselect_hwpart(desc, 0))
+		fastboot_fail("Failed to restore user-area access", response);
+}
+
 /**
  * fastboot_mmc_flash_write() - Write image to eMMC for fastboot
  *
@@ -511,6 +664,11 @@ void fastboot_mmc_flash_write(const char *cmd, void *download_buffer,
 {
 	struct blk_desc *dev_desc;
 	struct disk_partition info = {0};
+
+	if (IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY)) {
+		fb_mmc_flash_raw_disk(cmd, download_buffer, download_bytes, response);
+		return;
+	}
 
 #ifdef CONFIG_FASTBOOT_MMC_BOOT_SUPPORT
 	if (strcmp(cmd, CONFIG_FASTBOOT_MMC_BOOT1_NAME) == 0) {
@@ -608,32 +766,11 @@ void fastboot_mmc_flash_write(const char *cmd, void *download_buffer,
 	    fastboot_mmc_get_part_info(cmd, &dev_desc, &info, response) < 0)
 		return;
 
-	if (is_sparse_image(download_buffer)) {
-		struct fb_mmc_sparse sparse_priv;
-		struct sparse_storage sparse;
-		int err;
-
-		sparse_priv.dev_desc = dev_desc;
-
-		sparse.blksz = info.blksz;
-		sparse.start = info.start;
-		sparse.size = info.size;
-		sparse.write = fb_mmc_sparse_write;
-		sparse.reserve = fb_mmc_sparse_reserve;
-		sparse.mssg = fastboot_fail;
-
-		printf("Flashing sparse image at offset " LBAFU "\n",
-		       sparse.start);
-
-		sparse.priv = &sparse_priv;
-		err = write_sparse_image(&sparse, cmd, download_buffer,
-					 response);
-		if (!err)
-			fastboot_okay(NULL, response);
-	} else {
+	if (is_sparse_image(download_buffer))
+		fb_mmc_write_sparse(dev_desc, &info, cmd, download_buffer, response);
+	else
 		write_raw_image(dev_desc, &info, cmd, download_buffer,
 				download_bytes, response);
-	}
 }
 
 /**

@@ -228,6 +228,10 @@ static void __maybe_unused getvar_partition_type(char *part_name, char *response
 	r = fastboot_mmc_get_part_info(part_name, &dev_desc, &part_info,
 				       response);
 	if (r >= 0) {
+		if (IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY)) {
+			fastboot_okay("raw", response);
+			return;
+		}
 		r = fs_set_blk_dev_with_part(dev_desc, r);
 		if (r < 0)
 			fastboot_fail("failed to set partition", response);

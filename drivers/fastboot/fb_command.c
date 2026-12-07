@@ -65,7 +65,8 @@ static const struct {
 	},
 	[FASTBOOT_COMMAND_ERASE] =  {
 		.command = "erase",
-		.dispatch = CONFIG_IS_ENABLED(FASTBOOT_FLASH, (erase), (NULL))
+		.dispatch = IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY) ? NULL :
+			CONFIG_IS_ENABLED(FASTBOOT_FLASH, (erase), (NULL))
 	},
 	[FASTBOOT_COMMAND_BOOT] =  {
 		.command = "boot",
@@ -229,6 +230,8 @@ static void download(char *cmd_parameter, char *response)
 {
 	char *tmp;
 
+	if (IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY))
+		image_size = 0;
 	if (!cmd_parameter) {
 		fastboot_fail("Expected command parameter", response);
 		return;
