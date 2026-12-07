@@ -676,6 +676,15 @@ config USE_ENV_MMC_PARTITION
 	bool "use the mmc environment partition name"
 	depends on ENV_IS_IN_MMC
 
+config ENV_MMC_ERASE_WRITE
+	bool "Clear the MMC environment with block writes"
+	depends on ENV_IS_IN_MMC && CMD_ERASEENV
+	help
+	  Overwrite the environment with zeroes instead of issuing an MMC
+	  erase, which can also affect blocks in the surrounding erase group.
+	  The environment offset and size must be aligned to the write block
+	  size. This invalidates the saved environment for the next load.
+
 config ENV_MMC_PARTITION
 	string "mmc environment partition name"
 	depends on USE_ENV_MMC_PARTITION

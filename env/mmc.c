@@ -314,6 +314,20 @@ static inline int erase_env(struct mmc *mmc, unsigned long size,
 	struct blk_desc *desc = mmc_get_blk_desc(mmc);
 	u32 erase_size;
 
+	if (IS_ENABLED(CONFIG_ENV_MMC_ERASE_WRITE)) {
+		ALLOC_CACHE_ALIGN_BUFFER(char, buf, CONFIG_ENV_SIZE);
+		int ret;
+
+		if (offset % mmc->write_bl_len || size % mmc->write_bl_len)
+			return -EINVAL;
+
+		memset(buf, 0, size);
+		ret = write_env(mmc, size, offset, buf);
+		printf("Clearing MMC environment at 0x%lx: %s\n", offset,
+		       ret ? "ERROR" : "OK");
+		return ret;
+	}
+
 	erase_size = mmc->erase_grp_size * desc->blksz;
 	blk_start = ALIGN_DOWN(offset, erase_size) / desc->blksz;
 	blk_cnt = ALIGN(size, erase_size) / desc->blksz;
