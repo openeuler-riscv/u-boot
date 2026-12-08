@@ -8,6 +8,7 @@
 #include <fastboot-internal.h>
 #include <fb_mmc.h>
 #include <fb_nand.h>
+#include <fb_nor.h>
 #include <fs.h>
 #include <part.h>
 #include <version.h>
@@ -113,6 +114,11 @@ static int getvar_get_part_info(const char *part_name, char *response,
 	struct blk_desc *dev_desc;
 	struct disk_partition disk_part;
 	struct part_info *part_info;
+
+	if (IS_ENABLED(CONFIG_FASTBOOT_FLASH_NOR) &&
+	    IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY) &&
+	    !fastboot_nor_get_part_size(part_name, size))
+		return 0;
 
 	if (IS_ENABLED(CONFIG_FASTBOOT_FLASH_MMC)) {
 		r = fastboot_mmc_get_part_info(part_name, &dev_desc, &disk_part,
@@ -224,6 +230,13 @@ static void __maybe_unused getvar_partition_type(char *part_name, char *response
 	int r;
 	struct blk_desc *dev_desc;
 	struct disk_partition part_info;
+
+	if (IS_ENABLED(CONFIG_FASTBOOT_FLASH_NOR) &&
+	    IS_ENABLED(CONFIG_FASTBOOT_MMC_RAW_DISK_ONLY) &&
+	    !fastboot_nor_get_part_size(part_name, NULL)) {
+		fastboot_okay("raw", response);
+		return;
+	}
 
 	r = fastboot_mmc_get_part_info(part_name, &dev_desc, &part_info,
 				       response);
